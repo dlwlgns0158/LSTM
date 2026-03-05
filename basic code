@@ -1,0 +1,55 @@
+import torch
+import torch.nn as nn
+import numpy as np
+
+# 1. 모델 정의
+class SimpleLSTM(nn.Module):
+    def __init__(self, input_size, hidden_size, output_size):
+        super(SimpleLSTM, self).__init__()
+        self.hidden_size = hidden_size
+        
+        # LSTM 레이어
+        self.lstm = nn.LSTM(input_size, hidden_size, batch_first=True)
+        
+        # 출력 레이어 (LSTM의 출력을 원하는 크기로 변환)
+        self.fc = nn.Linear(hidden_size, output_size)
+        
+    def forward(self, x):
+        # x shape: (batch_size, sequence_length, input_size)
+        
+        # LSTM 통과 -> out은 모든 시점의 출력, (h, c)는 마지막 시점의 상태
+        out, (hn, cn) = self.lstm(x)
+        
+        # 마지막 시점(time step)의 출력만 사용하여 다음 값 예측
+        out = self.fc(out[:, -1, :])
+        return out
+
+# 2. 하이퍼파라미터 설정
+input_size = 1   # 입력 피처 개수 (여기선 숫자 하나)
+hidden_size = 64 # 은닉 상태의 크기 (기억력의 용량)
+output_size = 1  # 출력 값 개수
+learning_rate = 0.01
+
+model = SimpleLSTM(input_size, hidden_size, output_size)
+criterion = nn.MSELoss() # 손실 함수 (회귀 분석용)
+optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
+
+# 3. 가짜 데이터 생성 (예: 1~10까지의 수열)
+data = torch.FloatTensor([[[1], [2], [3], [4], [5]]]) # (batch, seq_len, input_size)
+target = torch.FloatTensor([[6]]) # 정답값
+
+# 4. 학습 루프 (간략화)
+for epoch in range(100):
+    model.train()
+    optimizer.zero_grad()
+    
+    output = model(data)
+    loss = criterion(output, target)
+    
+    loss.backward()
+    optimizer.step()
+    
+    if (epoch+1) % 20 == 0:
+        print(f'Epoch [{epoch+1}/100], Loss: {loss.item():.4f}')
+
+print("\n예측 결과:", model(data).item())
